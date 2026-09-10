@@ -28,13 +28,13 @@ model User {
   invitationsSent TreeInvitation[] @relation("TreeInvitedBy")
 
   // Audit trail across entities
-  personsCreated   Person[]   @relation("PersonCreatedBy")
-  personsUpdated   Person[]   @relation("PersonUpdatedBy")
-  eventsCreated    Event[]    @relation("EventCreatedBy")
-  familiesCreated  Family[]   @relation("FamilyCreatedBy")
-  placesCreated    Place[]    @relation("PlaceCreatedBy")
-  sourcesCreated   Source[]   @relation("SourceCreatedBy")
-  mediaCreated     Media[]    @relation("MediaCreatedBy")
+  personsCreated  Person[] @relation("PersonCreatedBy")
+  personsUpdated  Person[] @relation("PersonUpdatedBy")
+  eventsCreated   Event[]  @relation("EventCreatedBy")
+  familiesCreated Family[] @relation("FamilyCreatedBy")
+  placesCreated   Place[]  @relation("PlaceCreatedBy")
+  sourcesCreated  Source[] @relation("SourceCreatedBy")
+  mediaCreated    Media[]  @relation("MediaCreatedBy")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -87,19 +87,19 @@ enum TreeRole {
 }
 
 model Tree {
-  id          String   @id @default(cuid())
+  id          String  @id @default(cuid())
   name        String
   description String?
 
-  members      TreeMember[]
-  invitations  TreeInvitation[]
-  persons      Person[]
-  families     Family[]
-  events       Event[]
-  places       Place[]
-  sources      Source[]
-  citations    Citation[]
-  media        Media[]
+  members       TreeMember[]
+  invitations   TreeInvitation[]
+  persons       Person[]
+  families      Family[]
+  events        Event[]
+  places        Place[]
+  sources       Source[]
+  citations     Citation[]
+  media         Media[]
   relationships Relationship[]
 
   createdAt DateTime @default(now())
@@ -132,8 +132,8 @@ model TreeInvitation {
   invitedById String?
   acceptedAt  DateTime?
 
-  tree         Tree  @relation(fields: [treeId], references: [id], onDelete: Cascade)
-  invitedBy    User? @relation("TreeInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  tree      Tree  @relation(fields: [treeId], references: [id], onDelete: Cascade)
+  invitedBy User? @relation("TreeInvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
 
@@ -156,12 +156,12 @@ model Person {
   treeId String
 
   // Name components — kept granular for search and rendering
-  givenName  String? // prénoms
-  surname    String? // nom de famille à la naissance
+  givenName   String? // prénoms
+  surname     String? // nom de famille à la naissance
   marriedName String? // nom d'usage / nom marital
-  nickname   String?
-  prefix     String? // M., Mme, Dr., Père…
-  suffix     String? // Jr., Sr., II…
+  nickname    String?
+  prefix      String? // M., Mme, Dr., Père…
+  suffix      String? // Jr., Sr., II…
 
   sex      Sex     @default(UNKNOWN)
   isLiving Boolean @default(false) // par défaut: ancêtre décédé
@@ -172,12 +172,12 @@ model Person {
   tree Tree @relation(fields: [treeId], references: [id], onDelete: Cascade)
 
   // Events where this person is the primary subject
-  events        Event[]             @relation("EventPerson")
+  events         Event[]            @relation("EventPerson")
   participations EventParticipant[]
 
   // Family roles
-  familiesAsSpouseA Family[] @relation("FamilySpouseA")
-  familiesAsSpouseB Family[] @relation("FamilySpouseB")
+  familiesAsSpouseA Family[]      @relation("FamilySpouseA")
+  familiesAsSpouseB Family[]      @relation("FamilySpouseB")
   childInFamilies   FamilyChild[]
 
   // Direct parent-child relations (alternative to FamilyChild, for filiations hors union)
@@ -303,10 +303,10 @@ enum EventType {
 
 enum DateQualifier {
   EXACT
-  ABOUT     // vers
-  BEFORE    // avant
-  AFTER     // après
-  BETWEEN   // entre date1 et date2
+  ABOUT // vers
+  BEFORE // avant
+  AFTER // après
+  BETWEEN // entre date1 et date2
   ESTIMATED // estimé
 }
 
@@ -324,10 +324,10 @@ model Event {
   type   EventType
 
   // Date with uncertainty support
-  date          DateTime?     // exact or start of range
-  dateEnd       DateTime?     // end of range for BETWEEN
+  date          DateTime? // exact or start of range
+  dateEnd       DateTime? // end of range for BETWEEN
   dateQualifier DateQualifier @default(EXACT)
-  dateText      String?       // textual representation if structured date unknown ("été 1850")
+  dateText      String? // textual representation if structured date unknown ("été 1850")
 
   placeId String?
 
@@ -377,9 +377,9 @@ model EventParticipant {
 // ---------------------------------------------------------------------------
 
 model Place {
-  id     String  @id @default(cuid())
-  treeId String
-  name   String  // commune principalement
+  id         String  @id @default(cuid())
+  treeId     String
+  name       String // commune principalement
   // Hierarchy (we keep it flat — name + dept + region + country sufficient for MVP)
   department String? // département
   region     String? // région
@@ -425,15 +425,15 @@ enum CitationQuality {
 }
 
 model Source {
-  id     String     @id @default(cuid())
-  treeId String
-  type   SourceType @default(OTHER)
-  title  String
-  author String?
+  id        String     @id @default(cuid())
+  treeId    String
+  type      SourceType @default(OTHER)
+  title     String
+  author    String?
   publisher String?
-  date    DateTime?
+  date      DateTime?
   reference String? // cote d'archive, ISBN, URL, etc.
-  notes  String? @db.Text
+  notes     String?    @db.Text
 
   tree      Tree       @relation(fields: [treeId], references: [id], onDelete: Cascade)
   citations Citation[]
@@ -481,16 +481,48 @@ model Citation {
 // Domain — Media (photos, scans of acts, etc.)
 // ---------------------------------------------------------------------------
 
+enum MediaKind {
+  PHOTO
+  DOCUMENT
+}
+
+// Typologie des documents d'état civil et d'archive. Distincte de SourceType,
+// qui qualifie une source bibliographique — ici on qualifie la pièce elle-même.
+enum DocumentType {
+  BIRTH_CERTIFICATE // acte de naissance
+  BAPTISM_RECORD // acte de baptême
+  MARRIAGE_CERTIFICATE // acte de mariage
+  MARRIAGE_CONTRACT // contrat de mariage
+  DEATH_CERTIFICATE // acte de décès
+  BURIAL_RECORD // acte de sépulture
+  FAMILY_RECORD_BOOK // livret de famille
+  CENSUS // recensement
+  DECENNIAL_TABLE // table décennale
+  PARISH_REGISTER // registre paroissial
+  MILITARY_RECORD // fiche matricule / registre militaire
+  NOTARY_DEED // acte notarié
+  WILL // testament
+  PRESS_ARTICLE // article de presse
+  CORRESPONDENCE // correspondance
+  OTHER
+}
+
 model Media {
-  id     String  @id @default(cuid())
+  id     String @id @default(cuid())
   treeId String
 
-  filename String
-  url      String  // chemin relatif sur disque ou URL
-  mimeType String?
-  size     Int?
-  caption  String?
-  date     DateTime?
+  kind         MediaKind     @default(PHOTO)
+  // Typologie d'acte, pour kind = DOCUMENT uniquement.
+  documentType DocumentType?
+
+  filename  String?
+  url       String // lien Google Drive (ou URL directe / chemin sur disque)
+  mimeType  String?
+  size      Int?
+  caption   String?
+  date      DateTime? // date du cliché ou de l'acte
+  // Ordre d'affichage dans le carrousel ; la plus petite valeur passe en premier.
+  sortOrder Int       @default(0)
 
   // Attachable to one of: person, event, source
   personId String?

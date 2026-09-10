@@ -155,7 +155,7 @@ export function PersonsTable({ persons }: { persons: PersonRow[] }) {
                     <TableRow key={p.id} className="group">
                       <TableCell>
                         <Link
-                          href={`/persons/${p.id}/edit`}
+                          href={`/persons/${p.id}`}
                           className="flex items-center gap-3"
                         >
                           <Avatar className="h-9 w-9 shrink-0">

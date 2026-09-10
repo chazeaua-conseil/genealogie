@@ -170,6 +170,22 @@ gunzip -c ~/genealogie-backups/genealogie-YYYYMMDD-HHMMSS.sql.gz | \
   docker compose exec -T db psql -U genealogie -d genealogie
 ```
 
+## État (2026-09-10) — Fiche personne, photos et documents
+
+- ✅ **Fiche personne en lecture seule** (`/persons/[id]`) : identité, naissance/décès,
+  photos, documents, parents, fratrie, unions, enfants. Le formulaire d'édition reste
+  sur `/persons/[id]/edit`, accessible par le bouton « Modifier ».
+  Les listes (accueil, tableau des personnes, relations) ouvrent désormais la fiche.
+- ✅ **Photos par lien Google Drive** : carrousel sur la fiche (flèches, vignettes,
+  clavier), réordonnancement et suppression. Rien n'est uploadé sur le VPS.
+- ✅ **Documents d'état civil par lien Drive**, typés via l'enum `DocumentType`
+  (acte de naissance / mariage / décès, contrat de mariage, livret de famille,
+  baptême, sépulture, registre paroissial, recensement, table décennale,
+  fiche matricule, acte notarié, testament, presse, correspondance, autre).
+- ⚠️ **Prérequis Drive** : chaque fichier doit être partagé en « Tous les utilisateurs
+  disposant du lien », sinon `drive.google.com/thumbnail` ne renvoie pas d'aperçu.
+  L'UI l'indique au moment d'ajouter un lien et affiche un fallback explicite.
+
 ## Prochaines actions
 
 1. **Verrouiller `ALLOWED_EMAILS` en prod** : éditer `/home/achazeau/genealogie/.env` pour mettre la liste des Gmail autorisés (ton email + celui de ton père), puis `docker compose up -d --no-deps app`. Aujourd'hui Google Cloud "Testing mode" est la seule barrière.

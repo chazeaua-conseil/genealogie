@@ -4,7 +4,7 @@ import {
   LayoutGrid,
   Map,
   Network,
-  Pencil,
+  UserRound,
   Plus,
   ShieldCheck,
   TreeDeciduous,
@@ -154,10 +154,10 @@ async function FocusedTree({ focusId }: { focusId: string }) {
         </div>
         <div className="flex items-center gap-2">
           <Link
-            href={`/persons/${person.id}/edit`}
+            href={`/persons/${person.id}`}
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
-            <Pencil className="h-4 w-4" />
+            <UserRound className="h-4 w-4" />
             Fiche
           </Link>
           <Link

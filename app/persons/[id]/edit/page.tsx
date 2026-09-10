@@ -151,8 +151,8 @@ export default async function EditPersonPage({
   return (
     <main className="container mx-auto max-w-3xl px-4 sm:px-6 py-8">
       <PageHeader
-        backHref={`/?person=${person.id}`}
-        backLabel="Retour à l'arbre"
+        backHref={`/persons/${person.id}`}
+        backLabel="Retour à la fiche"
         eyebrow={
           <span className="inline-flex items-center gap-2 normal-case">
             <Badge
@@ -249,7 +249,7 @@ export default async function EditPersonPage({
               moment. La personne a bien été créée&nbsp;;{" "}
               {createdPersonId ? (
                 <Link
-                  href={`/persons/${createdPersonId}/edit`}
+                  href={`/persons/${createdPersonId}`}
                   className="text-primary hover:underline"
                 >
                   ouvre sa fiche
@@ -392,7 +392,7 @@ export default async function EditPersonPage({
               return (
                 <li key={cl.id}>
                   <Link
-                    href={`/persons/${cl.child.id}/edit`}
+                    href={`/persons/${cl.child.id}`}
                     className="flex items-center justify-between px-3 py-2 text-sm hover:bg-muted/50"
                   >
                     <div className="min-w-0">
@@ -445,12 +445,12 @@ export default async function EditPersonPage({
             {siblings.map((fc) => (
               <li key={fc.id}>
                 <Link
-                  href={`/persons/${fc.child.id}/edit`}
+                  href={`/persons/${fc.child.id}`}
                   className="flex items-center justify-between px-3 py-2 text-sm hover:bg-muted/50"
                 >
                   <span>{displayNameSurnameFirst(fc.child)}</span>
                   <span className="text-xs text-muted-foreground">
-                    Modifier →
+                    Voir →
                   </span>
                 </Link>
               </li>
@@ -512,7 +512,7 @@ function ParentRow({
     <li>
       {person ? (
         <Link
-          href={`/persons/${person.id}/edit`}
+          href={`/persons/${person.id}`}
           className="flex items-center justify-between px-3 py-2 text-sm hover:bg-muted/50"
         >
           <span className="min-w-0">
@@ -524,7 +524,7 @@ function ParentRow({
             </span>
           </span>
           <span className="text-xs text-muted-foreground shrink-0">
-            Modifier →
+            Voir →
           </span>
         </Link>
       ) : (

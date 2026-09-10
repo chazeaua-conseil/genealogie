@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Pencil } from "lucide-react";
+import { UserRound } from "lucide-react";
 import { requirePersonForCurrentUser } from "@/lib/access";
 import { loadAncestors, loadSiblings } from "@/lib/ancestors";
 import { displayName, displayNameSurnameFirst, lifespan } from "@/lib/person-display";
@@ -66,11 +66,11 @@ export default async function TreePage({
               ))}
             </div>
             <Link
-              href={`/persons/${person.id}/edit`}
+              href={`/persons/${person.id}`}
               className={buttonVariants({ variant: "outline", size: "sm" })}
             >
-              <Pencil className="h-4 w-4" />
-              Modifier la fiche
+              <UserRound className="h-4 w-4" />
+              Fiche
             </Link>
           </>
         }
