@@ -8,7 +8,7 @@ export default async function ImportPage() {
   if (!session?.user?.id) redirect("/");
 
   return (
-    <main className="container mx-auto max-w-3xl px-4 sm:px-6 py-8">
+    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
         backHref="/persons"
         backLabel="Retour à la liste"
@@ -66,6 +66,6 @@ export default async function ImportPage() {
           quand tu réimportes.
         </p>
       </section>
-    </main>
+    </div>
   );
 }

@@ -115,7 +115,7 @@ async function _createPerson(formData: FormData) {
   // 2. siblingOf: hook into the existing family-of-birth of an existing
   //    sibling. The Parents step is hidden.
   // 3. Default: read the Parents step from the form.
-  let redirectAfter = "/persons";
+  let redirectAfter = `/persons/${newPerson.id}`;
   if (childOfFamily) {
     await prisma.familyChild.create({
       data: { familyId: childOfFamily.id, childId: newPerson.id },
@@ -124,12 +124,12 @@ async function _createPerson(formData: FormData) {
     const focusParentId = childOfFamily.spouseAId ?? childOfFamily.spouseBId;
     if (focusParentId) {
       revalidatePath(`/persons/${focusParentId}/edit`);
-      redirectAfter = `/persons/${focusParentId}/edit`;
+      redirectAfter = `/persons/${focusParentId}`;
     }
   } else if (siblingRef) {
     await linkAsSibling(newPerson.id, siblingRef.id, tree.id, userId);
     revalidatePath(`/persons/${siblingRef.id}/edit`);
-    redirectAfter = `/persons/${siblingRef.id}/edit`;
+    redirectAfter = `/persons/${siblingRef.id}`;
   } else {
     const parents = readParents(formData);
     await setParents(newPerson.id, tree.id, parents.A, parents.B, userId);
@@ -149,7 +149,7 @@ async function _createPerson(formData: FormData) {
     redirectAfter =
       result === "slots-full"
         ? `/persons/${parentOfChild.id}/edit?parentLink=full&person=${newPerson.id}`
-        : `/persons/${parentOfChild.id}/edit`;
+        : `/persons/${parentOfChild.id}`;
   }
 
   // Optional: link existing persons as children of the new person.

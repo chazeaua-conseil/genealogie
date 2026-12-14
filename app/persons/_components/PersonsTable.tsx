@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { Fragment, useMemo, useState } from "react";
 import { Network, Search, X } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { PersonAvatar } from "@/components/person/sex-dot";
 import {
   Table,
   TableBody,
@@ -23,6 +23,8 @@ import { Badge } from "@/components/ui/badge";
 
 type RowEvent = {
   date: Date | null;
+  /** Pre-formatted on the server, honouring precision ("1850", "vers 1850"). */
+  label: string | null;
   place: { name: string } | null;
 };
 
@@ -47,12 +49,6 @@ const sexConfig: Record<
   UNKNOWN: { label: "Inconnu", variant: "neutral" },
 };
 
-function initials(p: { givenName: string | null; surname: string | null }) {
-  const a = p.givenName?.trim()?.[0] ?? "";
-  const b = p.surname?.trim()?.[0] ?? "";
-  return ((a + b).toUpperCase() || "?").slice(0, 2);
-}
-
 function formatFrDate(d: Date): string {
   return new Intl.DateTimeFormat("fr-FR").format(d);
 }
@@ -76,14 +72,31 @@ function computeAge(p: PersonRow, today: Date): number | null {
   return age;
 }
 
-export function PersonsTable({ persons }: { persons: PersonRow[] }) {
-  const [query, setQuery] = useState("");
+type Filter = "all" | "MALE" | "FEMALE" | "living" | "nobirth";
+const FILTERS: Array<{ value: Filter; label: string }> = [
+  { value: "all", label: "Tous" },
+  { value: "MALE", label: "Hommes" },
+  { value: "FEMALE", label: "Femmes" },
+  { value: "living", label: "Vivants" },
+  { value: "nobirth", label: "Sans date de naissance" },
+];
+
+export function PersonsTable({ persons, initialQuery = "" }: { persons: PersonRow[]; initialQuery?: string }) {
+  const [query, setQuery] = useState(initialQuery);
+  const [filter, setFilter] = useState<Filter>("all");
 
   const filtered = useMemo(() => {
-    if (!query.trim()) return persons;
-    const q = normalizeSearch(query.trim());
-    return persons.filter((p) => personSearchKey(p).includes(q));
-  }, [persons, query]);
+    let list = persons;
+    if (filter === "MALE" || filter === "FEMALE") list = list.filter((p) => p.sex === filter);
+    else if (filter === "living") list = list.filter((p) => p.isLiving);
+    else if (filter === "nobirth") list = list.filter((p) => !p.birth?.date);
+    if (!query.trim()) return list;
+    const tokens = normalizeSearch(query.trim()).split(/\s+/);
+    return list.filter((p) => {
+      const key = personSearchKey(p);
+      return tokens.every((t) => key.includes(t));
+    });
+  }, [persons, query, filter]);
 
   const grouped = useMemo(() => groupBySurname(filtered), [filtered]);
 
@@ -118,9 +131,27 @@ export function PersonsTable({ persons }: { persons: PersonRow[] }) {
         </span>
       </div>
 
+      <div className="flex flex-wrap gap-1.5">
+        {FILTERS.map((f) => (
+          <button
+            key={f.value}
+            type="button"
+            onClick={() => setFilter(f.value)}
+            className={
+              "rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
+              (filter === f.value
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-border bg-background text-muted-foreground hover:text-foreground")
+            }
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
       {filtered.length === 0 ? (
         <div className="rounded-xl border border-dashed bg-card/50 p-12 text-center text-sm text-muted-foreground">
-          Aucune personne ne correspond à «&nbsp;{query}&nbsp;».
+          Aucune personne ne correspond à ces critères.
         </div>
       ) : (
         <div className="rounded-xl border bg-card shadow-sm overflow-hidden">
@@ -158,11 +189,7 @@ export function PersonsTable({ persons }: { persons: PersonRow[] }) {
                           href={`/persons/${p.id}`}
                           className="flex items-center gap-3"
                         >
-                          <Avatar className="h-9 w-9 shrink-0">
-                            <AvatarFallback className="text-xs font-medium">
-                              {initials(p)}
-                            </AvatarFallback>
-                          </Avatar>
+                          <PersonAvatar givenName={p.givenName} surname={p.surname} sex={p.sex} size={34} />
                           <div className="min-w-0">
                             <div className="font-medium truncate group-hover:text-primary transition-colors">
                               {displayNameSurnameFirst(p)}
@@ -189,7 +216,7 @@ export function PersonsTable({ persons }: { persons: PersonRow[] }) {
                       </TableCell>
                       <TableCell className="text-right">
                         <Link
-                          href={`/persons/${p.id}/tree`}
+                          href={`/tree?person=${p.id}`}
                           className="inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
                           title={`Voir l'arbre de ${displayNameSurnameFirst(p)}`}
                         >
@@ -250,7 +277,7 @@ function EventCell({
   return (
     <div className="leading-tight">
       {event.date && (
-        <div className="text-sm">{formatFrDate(event.date)}</div>
+        <div className="text-sm">{event.label ?? formatFrDate(event.date)}</div>
       )}
       {event.place && (
         <div className="text-xs text-muted-foreground truncate max-w-[16rem]">

@@ -149,7 +149,7 @@ export default async function EditPersonPage({
   });
 
   return (
-    <main className="container mx-auto max-w-3xl px-4 sm:px-6 py-8">
+    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
         backHref={`/persons/${person.id}`}
         backLabel="Retour à la fiche"
@@ -458,7 +458,7 @@ export default async function EditPersonPage({
           </ul>
         )}
       </RelationsSection>
-    </main>
+    </div>
   );
 }
 

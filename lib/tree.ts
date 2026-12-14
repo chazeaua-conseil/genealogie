@@ -1,4 +1,8 @@
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
+
+/** Cookie holding the tree the user is currently working on. */
+export const CURRENT_TREE_COOKIE = "gc-tree";
 
 /**
  * Returns the user's working tree, creating one if they belong to none.
@@ -11,10 +15,20 @@ import { prisma } from "@/lib/prisma";
  *   2. most members — a shared tree beats a solo leftover, even when empty
  *   3. oldest membership — stable tie-break
  *
- * A real multi-tree switcher will replace this when several trees are actually
- * in use.
+ * Used only when no tree was explicitly picked in the switcher (cookie).
  */
 export async function getOrCreateDefaultTree(userId: string) {
+  // The tree picked in the switcher wins, as long as the user still belongs
+  // to it. Every page and action goes through here, so the whole app follows
+  // the switcher without knowing about it.
+  const chosen = (await cookies()).get(CURRENT_TREE_COOKIE)?.value;
+  if (chosen) {
+    const tree = await prisma.tree.findFirst({
+      where: { id: chosen, members: { some: { userId } } },
+    });
+    if (tree) return tree;
+  }
+
   const memberships = await prisma.treeMember.findMany({
     where: { userId },
     select: {
@@ -57,3 +71,27 @@ function compare(a: Candidate, b: Candidate) {
     b.createdAt.getTime() - a.createdAt.getTime()
   );
 }
+
+/** Trees the user belongs to, with their role and a few counters. */
+export async function listUserTrees(userId: string) {
+  const memberships = await prisma.treeMember.findMany({
+    where: { userId },
+    orderBy: { createdAt: "asc" },
+    select: {
+      role: true,
+      tree: {
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          rootPersonId: true,
+          updatedAt: true,
+          _count: { select: { persons: true, members: true, media: true } },
+        },
+      },
+    },
+  });
+  return memberships.map((m) => ({ ...m.tree, role: m.role }));
+}
+
+export type UserTree = Awaited<ReturnType<typeof listUserTrees>>[number];

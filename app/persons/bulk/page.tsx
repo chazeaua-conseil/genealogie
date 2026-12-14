@@ -8,7 +8,7 @@ export default async function BulkPersonsPage() {
   if (!session?.user?.id) redirect("/");
 
   return (
-    <main className="container mx-auto max-w-6xl px-4 sm:px-6 py-8">
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
         backHref="/persons"
         backLabel="Retour à la liste"
@@ -17,6 +17,6 @@ export default async function BulkPersonsPage() {
         description="Une ligne par personne : identité, naissance et décès. Les liens de parenté (parents, unions) se posent ensuite depuis chaque fiche."
       />
       <BulkPersonsGrid />
-    </main>
+    </div>
   );
 }

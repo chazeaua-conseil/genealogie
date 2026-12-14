@@ -4,6 +4,7 @@
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { countryNameByCode } from "@/lib/countries";
+import { parseFuzzyDate } from "@/lib/dates";
 
 export const trimmedOptional = (max: number) =>
   z
@@ -25,7 +26,7 @@ export const optionalFloat = z
 export const SexSchema = z.enum(["MALE", "FEMALE", "UNKNOWN"]).default("UNKNOWN");
 
 export const EventInputSchema = z.object({
-  date: trimmedOptional(20),
+  date: trimmedOptional(60),
   placeText: trimmedOptional(160),
   placeName: trimmedOptional(160),
   placeDepartment: trimmedOptional(100),
@@ -104,13 +105,7 @@ export function readParents(formData: FormData): {
   return { A: a || null, B: b || null };
 }
 
-function parseDate(s: string | null): Date | null {
-  if (!s) return null;
-  const d = new Date(s);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
-
-async function getOrCreatePlace(
+export async function getOrCreatePlace(
   treeId: string,
   input: EventInput,
   userId: string,
@@ -166,9 +161,9 @@ export async function upsertEvent(
   type: "BIRTH" | "DEATH",
   input: EventInput,
 ) {
-  const date = parseDate(input.date);
+  const parsed = parseFuzzyDate(input.date);
   const placeName = input.placeName ?? input.placeText;
-  const hasAnyValue = date !== null || placeName !== null;
+  const hasAnyValue = parsed.date !== null || parsed.text !== null || placeName !== null;
 
   const existing = await prisma.event.findFirst({
     where: { personId, type },
@@ -181,7 +176,14 @@ export async function upsertEvent(
 
   const place = await getOrCreatePlace(treeId, input, userId);
 
-  const data = { date, placeId: place?.id ?? null };
+  const data = {
+    date: parsed.date,
+    dateEnd: parsed.dateEnd,
+    dateQualifier: parsed.qualifier,
+    datePrecision: parsed.precision,
+    dateText: parsed.text,
+    placeId: place?.id ?? null,
+  };
 
   if (existing) {
     await prisma.event.update({ where: { id: existing.id }, data });
@@ -206,9 +208,9 @@ export async function upsertFamilyEvent(
   type: "MARRIAGE" | "DIVORCE",
   input: EventInput,
 ) {
-  const date = parseDate(input.date);
+  const parsed = parseFuzzyDate(input.date);
   const placeName = input.placeName ?? input.placeText;
-  const hasAnyValue = date !== null || placeName !== null;
+  const hasAnyValue = parsed.date !== null || parsed.text !== null || placeName !== null;
 
   const existing = await prisma.event.findFirst({
     where: { familyId, type },
@@ -221,7 +223,14 @@ export async function upsertFamilyEvent(
 
   const place = await getOrCreatePlace(treeId, input, userId);
 
-  const data = { date, placeId: place?.id ?? null };
+  const data = {
+    date: parsed.date,
+    dateEnd: parsed.dateEnd,
+    dateQualifier: parsed.qualifier,
+    datePrecision: parsed.precision,
+    dateText: parsed.text,
+    placeId: place?.id ?? null,
+  };
 
   if (existing) {
     await prisma.event.update({ where: { id: existing.id }, data });

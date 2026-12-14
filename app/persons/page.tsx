@@ -7,16 +7,17 @@ import { getOrCreateDefaultTree } from "@/lib/tree";
 import { buttonVariants } from "@/components/ui/button";
 import { PageHeader } from "@/components/page-header";
 import { PersonsTable, type PersonRow } from "./_components/PersonsTable";
+import { formatDate } from "@/lib/dates";
 
 export default async function PersonsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ created?: string }>;
+  searchParams: Promise<{ created?: string; q?: string }>;
 }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/");
 
-  const { created } = await searchParams;
+  const { created, q } = await searchParams;
   const createdCount = Number(created);
 
   const tree = await getOrCreateDefaultTree(session.user.id);
@@ -45,12 +46,14 @@ export default async function PersonsPage({
       birth: birth
         ? {
             date: birth.date,
+            label: formatDate(birth, { short: true }),
             place: birth.place ? { name: birth.place.name } : null,
           }
         : null,
       death: death
         ? {
             date: death.date,
+            label: formatDate(death, { short: true }),
             place: death.place ? { name: death.place.name } : null,
           }
         : null,
@@ -58,10 +61,10 @@ export default async function PersonsPage({
   });
 
   return (
-    <main className="container mx-auto max-w-6xl px-4 sm:px-6 py-8">
+    <div className="mx-auto w-full max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
         eyebrow={tree.name}
-        title="Toutes les personnes"
+        title="Personnes"
         description={`${persons.length} personne${persons.length > 1 ? "s" : ""} enregistrée${persons.length > 1 ? "s" : ""} dans l'arbre.`}
         actions={
           <>
@@ -117,8 +120,8 @@ export default async function PersonsPage({
           </div>
         </div>
       ) : (
-        <PersonsTable persons={rows} />
+        <PersonsTable persons={rows} initialQuery={q ?? ""} />
       )}
-    </main>
+    </div>
   );
 }

@@ -26,7 +26,7 @@ export default async function NewUnionPage({
   const backHref = `/persons/${person.id}/edit`;
 
   return (
-    <main className="container mx-auto max-w-3xl px-4 sm:px-6 py-8">
+    <div className="mx-auto w-full max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
       <PageHeader
         backHref={backHref}
         backLabel={`Retour à ${displayName(person)}`}
@@ -56,6 +56,6 @@ export default async function NewUnionPage({
           submitLabel="Créer l'union"
         />
       )}
-    </main>
+    </div>
   );
 }

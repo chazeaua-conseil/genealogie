@@ -90,6 +90,8 @@ model Tree {
   id          String  @id @default(cuid())
   name        String
   description String?
+  // Personne de référence (« moi ») : point de départ de l'arbre et du tableau de bord.
+  rootPersonId String?
 
   members       TreeMember[]
   invitations   TreeInvitation[]
@@ -310,6 +312,13 @@ enum DateQualifier {
   ESTIMATED // estimé
 }
 
+// Granularité de la date connue : « 1850 », « mars 1850 » ou « 12 mars 1850 ».
+enum DatePrecision {
+  YEAR
+  MONTH
+  DAY
+}
+
 enum ParticipantRole {
   WITNESS
   OFFICIANT
@@ -327,6 +336,7 @@ model Event {
   date          DateTime? // exact or start of range
   dateEnd       DateTime? // end of range for BETWEEN
   dateQualifier DateQualifier @default(EXACT)
+  datePrecision DatePrecision @default(DAY)
   dateText      String? // textual representation if structured date unknown ("été 1850")
 
   placeId String?

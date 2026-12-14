@@ -63,7 +63,9 @@ export async function updatePerson(id: string, formData: FormData) {
 
   revalidatePath("/persons");
   revalidatePath(`/persons/${person.id}/edit`);
-  redirect("/persons");
+  revalidatePath(`/persons/${person.id}`);
+  revalidatePath("/tree");
+  redirect(`/persons/${person.id}`);
 }
 
 export async function deletePerson(id: string) {
