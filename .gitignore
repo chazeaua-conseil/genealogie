@@ -44,3 +44,6 @@ next-env.d.ts
 
 # Données familiales sources (jamais dans le repo public)
 /Généalogie CHAZEAU/
+
+# uploaded media (local dev storage)
+/data/

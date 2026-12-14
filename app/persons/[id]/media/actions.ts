@@ -6,6 +6,7 @@ import { prisma } from "@/lib/prisma";
 import { requirePersonForCurrentUser } from "@/lib/access";
 import { isSafeHttpUrl } from "@/lib/drive";
 import { DOCUMENT_TYPES } from "@/lib/media";
+import { removeStored } from "@/lib/media-storage";
 
 const documentTypeValues = DOCUMENT_TYPES.map((t) => t.value) as [
   (typeof DOCUMENT_TYPES)[number]["value"],
@@ -87,9 +88,13 @@ export async function deleteMedia(personId: string, mediaId: string) {
   const { person } = await requirePersonForCurrentUser(personId);
 
   // Scoped by personId so an id from another person's fiche can't be deleted.
-  await prisma.media.deleteMany({
+  const media = await prisma.media.findFirst({
     where: { id: mediaId, personId: person.id },
+    select: { id: true, storageKey: true },
   });
+  if (!media) return;
+  await prisma.media.delete({ where: { id: media.id } });
+  await removeStored(media.storageKey);
 
   revalidatePath(`/persons/${person.id}`);
 }
@@ -130,5 +135,36 @@ export async function moveMedia(
     }),
   ]);
 
+  revalidatePath(`/persons/${person.id}`);
+}
+
+const CaptionSchema = z.object({
+  caption: z.string().trim().max(300).transform((s) => s || null),
+  date: z.string().trim().transform((s) => {
+    if (!s) return null;
+    const d = new Date(`${s}T12:00:00Z`);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }),
+  documentType: z.enum(documentTypeValues).nullable().catch(null),
+});
+
+/** Edits the caption, date and (documents) type of a photo or document. */
+export async function updateMediaDetails(personId: string, mediaId: string, formData: FormData) {
+  const { person } = await requirePersonForCurrentUser(personId);
+  const input = CaptionSchema.parse({
+    caption: formData.get("caption") ?? "",
+    date: formData.get("date") ?? "",
+    documentType: formData.get("documentType") || null,
+  });
+  const media = await prisma.media.findFirst({ where: { id: mediaId, personId: person.id }, select: { id: true, kind: true } });
+  if (!media) return;
+  await prisma.media.update({
+    where: { id: media.id },
+    data: {
+      caption: input.caption,
+      date: input.date,
+      ...(media.kind === "DOCUMENT" && input.documentType ? { documentType: input.documentType } : {}),
+    },
+  });
   revalidatePath(`/persons/${person.id}`);
 }

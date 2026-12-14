@@ -526,9 +526,15 @@ model Media {
   documentType DocumentType?
 
   filename  String?
-  url       String // lien Google Drive (ou URL directe / chemin sur disque)
+  url       String // lien Google Drive, URL directe, ou /api/media/<id> pour un fichier envoyé
   mimeType  String?
   size      Int?
+  // Fichier envoyé sur le serveur : dossier relatif à MEDIA_DIR (« <treeId>/<mediaId> »)
+  // qui contient original.<ext>, et pour les images thumb.webp + display.webp.
+  storageKey String?
+  hasPreview Boolean @default(false)
+  width      Int?
+  height     Int?
   caption   String?
   date      DateTime? // date du cliché ou de l'acte
   // Ordre d'affichage dans le carrousel ; la plus petite valeur passe en premier.

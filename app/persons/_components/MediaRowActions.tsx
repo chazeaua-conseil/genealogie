@@ -16,6 +16,7 @@ export function MediaRowActions({
   showReorder = false,
   canMoveUp = false,
   canMoveDown = false,
+  uploaded = false,
 }: {
   personId: string;
   mediaId: string;
@@ -23,6 +24,7 @@ export function MediaRowActions({
   showReorder?: boolean;
   canMoveUp?: boolean;
   canMoveDown?: boolean;
+  uploaded?: boolean;
 }) {
   return (
     <div className="flex items-center gap-1 shrink-0">
@@ -57,7 +59,9 @@ export function MediaRowActions({
         onSubmit={(e) => {
           if (
             !confirm(
-              `Retirer "${label}" de la fiche ? Le fichier reste dans Drive, seul le lien est supprimé.`,
+              uploaded
+                ? `Supprimer définitivement "${label}" ? Le fichier sera effacé du serveur.`
+                : `Retirer "${label}" de la fiche ? Le fichier reste dans Drive, seul le lien est supprimé.`,
             )
           ) {
             e.preventDefault();

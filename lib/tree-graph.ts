@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { parseMediaLink } from "@/lib/drive";
+import { mediaView } from "@/lib/media-view";
 import { yearLabel } from "@/lib/dates";
 import type { GraphData, GPerson, GFamily } from "@/lib/tree-layout";
 
@@ -33,7 +33,7 @@ export async function loadTreeGraph(treeId: string): Promise<GraphData> {
           where: { kind: "PHOTO" },
           orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
           take: 1,
-          select: { url: true },
+          select: { id: true, url: true, storageKey: true, hasPreview: true, mimeType: true },
         },
       },
     }),
@@ -57,7 +57,7 @@ export async function loadTreeGraph(treeId: string): Promise<GraphData> {
     const birth = p.events.find((e) => e.type === "BIRTH") ?? p.events.find((e) => e.type === "BAPTISM");
     const death = p.events.find((e) => e.type === "DEATH") ?? p.events.find((e) => e.type === "BURIAL");
     const job = p.events.find((e) => e.type === "OCCUPATION" && e.description);
-    const photo = p.media[0] ? parseMediaLink(p.media[0].url, 240).thumbnailUrl : null;
+    const photo = p.media[0] ? mediaView(p.media[0]).thumbnailUrl : null;
     return {
       id: p.id,
       g: p.givenName,

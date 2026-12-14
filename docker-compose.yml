@@ -25,6 +25,9 @@ services:
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      # Uploaded photos and scans, mirrored daily by scripts/backup.sh
+      - media_data:/data/media
     networks:
       - n8n_default
       - internal
@@ -88,3 +91,6 @@ networks:
 
 volumes:
   db_data:
+  media_data:
+    # Fixed name so scripts/backup.sh can mount it without guessing the prefix.
+    name: genealogie_media

@@ -10,7 +10,9 @@ export type CarouselPhoto = {
   caption: string | null;
   dateLabel: string | null;
   thumbnailUrl: string | null;
+  displayUrl: string | null;
   openUrl: string;
+  uploaded: boolean;
 };
 
 /**
@@ -54,7 +56,8 @@ export function PhotoCarousel({ photos }: { photos: CarouselPhoto[] }) {
       <div className="relative overflow-hidden rounded-lg border bg-muted">
         <MediaThumb
           key={current.id}
-          src={current.thumbnailUrl}
+          src={current.displayUrl}
+          uploaded={current.uploaded}
           alt={current.caption ?? "Photo"}
           className="mx-auto max-h-[26rem] w-full object-contain"
           fallbackClassName="h-64 w-full"
@@ -93,7 +96,7 @@ export function PhotoCarousel({ photos }: { photos: CarouselPhoto[] }) {
           className="inline-flex shrink-0 items-center gap-1 text-xs text-primary hover:underline"
         >
           <ExternalLink className="h-3 w-3" />
-          Ouvrir dans Drive
+          {current.uploaded ? "Ouvrir l'original" : "Ouvrir dans Drive"}
         </a>
       </div>
 
@@ -115,6 +118,7 @@ export function PhotoCarousel({ photos }: { photos: CarouselPhoto[] }) {
               >
                 <MediaThumb
                   src={p.thumbnailUrl}
+                  uploaded={p.uploaded}
                   alt=""
                   compact
                   className="h-full w-full object-cover"

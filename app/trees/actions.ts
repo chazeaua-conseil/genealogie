@@ -5,7 +5,10 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { auth } from "@/auth";
+import { rm } from "node:fs/promises";
+import path from "node:path";
 import { prisma } from "@/lib/prisma";
+import { MEDIA_DIR } from "@/lib/media-storage";
 import { CURRENT_TREE_COOKIE, getOrCreateDefaultTree } from "@/lib/tree";
 
 async function requireUserId() {
@@ -86,6 +89,8 @@ export async function deleteTree(treeId: string, confirmName: string) {
     throw new Error("Le nom saisi ne correspond pas.");
   }
   await prisma.tree.delete({ where: { id: treeId } });
+  // Uploaded files live in one folder per tree.
+  await rm(path.join(MEDIA_DIR, treeId), { recursive: true, force: true });
   (await cookies()).delete(CURRENT_TREE_COOKIE);
   revalidatePath("/", "layout");
   redirect("/trees");

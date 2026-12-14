@@ -32,3 +32,16 @@ LINES="$(gunzip -c "${BACKUP_FILE}" | wc -l)"
 find "${BACKUP_DIR}" -name 'genealogie-*.sql.gz' -mtime "+${RETENTION_DAYS}" -delete
 
 echo "$(date -u +%FT%TZ) OK ${BACKUP_FILE} (${SIZE}, ${LINES} lines, retention=${RETENTION_DAYS}d)"
+
+# Uploaded media: mirrored into ${BACKUP_DIR}/media. Files are written once and
+# never modified, so copying only what is missing (-n) is enough; files deleted
+# in the app are kept in the mirror as a safety net.
+MEDIA_BACKUP="${BACKUP_DIR}/media"
+mkdir -p "${MEDIA_BACKUP}"
+if docker volume inspect genealogie_media >/dev/null 2>&1; then
+  docker run --rm \
+    -v genealogie_media:/src:ro \
+    -v "${MEDIA_BACKUP}":/dst \
+    alpine:3 sh -c "cp -an /src/. /dst/ && chown -R $(id -u):$(id -g) /dst"
+  echo "$(date -u +%FT%TZ) OK media mirror ($(du -sh "${MEDIA_BACKUP}" | cut -f1), $(find "${MEDIA_BACKUP}" -name 'original.*' | wc -l) files)"
+fi

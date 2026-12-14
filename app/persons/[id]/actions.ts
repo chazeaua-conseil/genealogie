@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
+import { removeStored } from "@/lib/media-storage";
 import { requirePersonForCurrentUser } from "@/lib/access";
 import {
   EMPTY_EVENT_INPUT,
@@ -83,7 +84,12 @@ export async function deletePerson(id: string) {
     data: { spouseBId: null },
   });
 
+  const files = await prisma.media.findMany({
+    where: { personId: person.id, storageKey: { not: null } },
+    select: { storageKey: true },
+  });
   await prisma.person.delete({ where: { id: person.id } });
+  await Promise.all(files.map((f) => removeStored(f.storageKey)));
   revalidatePath("/persons");
   redirect("/persons");
 }

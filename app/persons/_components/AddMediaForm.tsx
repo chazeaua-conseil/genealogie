@@ -25,7 +25,7 @@ export function AddMediaForm({
   return (
     <details className="mt-4 rounded-lg border bg-surface">
       <summary className="cursor-pointer select-none px-4 py-2.5 text-sm font-medium marker:text-muted-foreground">
-        {isDocument ? "Ajouter un document" : "Ajouter une photo"}
+        {isDocument ? "Ou lier un document Google Drive" : "Ou lier une photo Google Drive"}
       </summary>
 
       <form

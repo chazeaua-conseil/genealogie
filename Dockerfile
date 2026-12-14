@@ -50,6 +50,10 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/prisma.config.ts ./prisma.config.ts
 
+# Uploaded media (photos, scans) — mounted as the genealogie_media volume.
+RUN mkdir -p /data/media && chown -R nextjs:nodejs /data
+ENV MEDIA_DIR=/data/media
+
 USER nextjs
 
 EXPOSE 3000

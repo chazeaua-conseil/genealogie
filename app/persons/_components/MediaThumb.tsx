@@ -21,12 +21,14 @@ export function MediaThumb({
   className,
   fallbackClassName,
   compact = false,
+  uploaded = false,
 }: {
   src: string | null;
   alt: string;
   className?: string;
   fallbackClassName?: string;
   compact?: boolean;
+  uploaded?: boolean;
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -41,7 +43,9 @@ export function MediaThumb({
         <ImageOff className={compact ? "h-4 w-4" : "h-6 w-6"} />
         {!compact && (
           <span className="text-xs px-3 text-pretty">
-            {src
+            {uploaded
+              ? "Pas d'aperçu pour ce format — ouvrez le fichier."
+              : src
               ? "Aperçu indisponible — vérifie que le fichier Drive est partagé avec « Tous les utilisateurs disposant du lien »."
               : "Pas d'aperçu pour ce lien."}
           </span>

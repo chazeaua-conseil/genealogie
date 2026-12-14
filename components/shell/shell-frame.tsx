@@ -22,8 +22,7 @@ import {
   TableProperties,
   TreeDeciduous,
   Type,
-  X,
-} from "lucide-react";
+  X, Globe2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Menu, MenuContent, MenuItem, MenuLabel, MenuLinkItem, MenuSeparator, MenuTrigger } from "@/components/ui/menu";
 import { switchTree } from "@/app/trees/actions";
@@ -40,6 +39,7 @@ const NAV: Array<{ title?: string; items: NavItem[] }> = [
       { href: "/tree", label: "Arbre", icon: Network, match: /^\/tree(?:$|\/(?!members))/ },
       { href: "/persons", label: "Personnes", icon: BookUser, match: /^\/persons(?!\/(import|bulk))/ },
       { href: "/surnames", label: "Patronymes", icon: Type },
+      { href: "/map", label: "Carte", icon: Globe2 },
     ],
   },
   {

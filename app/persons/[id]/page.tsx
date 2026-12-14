@@ -27,7 +27,7 @@ import {
 } from "lucide-react";
 import { prisma } from "@/lib/prisma";
 import { requirePersonForCurrentUser } from "@/lib/access";
-import { parseMediaLink } from "@/lib/drive";
+import { mediaView } from "@/lib/media-view";
 import { documentTypeLabel, documentTypeRank } from "@/lib/media";
 import { ageBetween, dateToInput, formatDate } from "@/lib/dates";
 import { EVENT_ORDER, eventLabel, placeLabel } from "@/lib/events";
@@ -42,6 +42,8 @@ import { PhotoCarousel } from "../_components/PhotoCarousel";
 import { AddMediaForm } from "../_components/AddMediaForm";
 import { MediaRowActions } from "../_components/MediaRowActions";
 import { MediaThumb } from "../_components/MediaThumb";
+import { MediaUploader } from "@/components/person/media-uploader";
+import { MediaEditButton } from "@/components/person/media-edit-button";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -212,19 +214,22 @@ export default async function PersonPage({
   // Photos & documents
   const photoMedia = media.filter((m) => m.kind === "PHOTO");
   const photos = photoMedia.map((m) => {
-    const link = parseMediaLink(m.url);
+    const view = mediaView(m);
     return {
       id: m.id,
       caption: m.caption,
+      date: m.date ? m.date.toISOString().slice(0, 10) : null,
       dateLabel: m.date ? new Intl.DateTimeFormat("fr-FR").format(m.date) : null,
-      thumbnailUrl: link.thumbnailUrl,
-      openUrl: link.openUrl,
+      thumbnailUrl: view.thumbnailUrl,
+      displayUrl: view.displayUrl,
+      openUrl: view.openUrl,
+      uploaded: view.uploaded,
     };
   });
   const documents = media
     .filter((m) => m.kind === "DOCUMENT")
     .sort((a, b) => documentTypeRank(a.documentType) - documentTypeRank(b.documentType) || (a.date?.getTime() ?? 0) - (b.date?.getTime() ?? 0));
-  const portrait = photoMedia[0] ? parseMediaLink(photoMedia[0].url, 400).thumbnailUrl : null;
+  const portrait = photoMedia[0] ? mediaView(photoMedia[0]).thumbnailUrl : null;
 
   // Timeline: own events + family milestones.
   const items: Item[] = events.map((e) => ({
@@ -454,10 +459,11 @@ export default async function PersonPage({
 
           {tab === "medias" && (
             <>
+              {canEdit && <MediaUploader personId={person.id} />}
               <Card title={`Photos (${photos.length})`} icon={Camera}>
                 <div className="space-y-4 p-4">
                   {photos.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Aucune photo. Collez un lien de partage Google Drive pour l&apos;afficher ici.</p>
+                    <p className="text-sm text-muted-foreground">Aucune photo pour l&apos;instant.</p>
                   ) : (
                     <>
                       <PhotoCarousel photos={photos} />
@@ -465,13 +471,14 @@ export default async function PersonPage({
                         {photos.map((p, i) => (
                           <li key={p.id} className="flex items-center gap-3 px-3 py-2">
                             <div className="size-10 shrink-0 overflow-hidden rounded-md border border-border">
-                              <MediaThumb src={p.thumbnailUrl} alt="" compact className="size-full object-cover" fallbackClassName="size-full" />
+                              <MediaThumb src={p.thumbnailUrl} alt="" compact uploaded={p.uploaded} className="size-full object-cover" fallbackClassName="size-full" />
                             </div>
                             <div className="min-w-0 flex-1 text-sm">
                               <div className="truncate">{p.caption ?? <span className="italic text-muted-foreground">Sans légende</span>}</div>
                               {p.dateLabel && <div className="text-xs text-muted-foreground">{p.dateLabel}</div>}
                             </div>
-                            {canEdit && <MediaRowActions personId={person.id} mediaId={p.id} label={p.caption ?? "cette photo"} showReorder canMoveUp={i > 0} canMoveDown={i < photos.length - 1} />}
+                            {canEdit && <MediaEditButton personId={person.id} mediaId={p.id} kind="PHOTO" caption={p.caption} date={p.date} documentType={null} />}
+                            {canEdit && <MediaRowActions personId={person.id} mediaId={p.id} label={p.caption ?? "cette photo"} uploaded={p.uploaded} showReorder canMoveUp={i > 0} canMoveDown={i < photos.length - 1} />}
                           </li>
                         ))}
                       </ul>
@@ -482,18 +489,25 @@ export default async function PersonPage({
               </Card>
 
               <Card title={`Documents (${documents.length})`} icon={FileText}>
-                <div className="space-y-4 p-4">
+                <div className="@container space-y-4 p-4">
                   {documents.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Actes de naissance, mariage, décès, recensements, fiches matricules… se rattachent ici par leur lien Drive.</p>
+                    <p className="text-sm text-muted-foreground">Actes de naissance, mariage, décès, recensements, fiches matricules… Déposez leurs scans ou PDF ci-dessus, ou collez un lien Drive.</p>
                   ) : (
-                    <ul className="grid gap-3 sm:grid-cols-2">
+                    <ul className="grid gap-3 @md:grid-cols-2 @3xl:grid-cols-3">
                       {documents.map((d) => {
-                        const link = parseMediaLink(d.url, 400);
+                        const link = mediaView(d);
                         const label = documentTypeLabel(d.documentType);
                         return (
                           <li key={d.id} className="group overflow-hidden rounded-xl border border-border bg-card">
                             <a href={link.openUrl} target="_blank" rel="noopener noreferrer" className="block aspect-[4/3] overflow-hidden bg-muted">
-                              <MediaThumb src={link.thumbnailUrl} alt={label} className="size-full object-cover transition-transform group-hover:scale-[1.02]" fallbackClassName="size-full" />
+                              {link.isPdf && !link.thumbnailUrl ? (
+                                <div className="flex size-full flex-col items-center justify-center gap-1.5 text-muted-foreground">
+                                  <FileText className="size-9" />
+                                  <span className="text-xs font-medium">PDF</span>
+                                </div>
+                              ) : (
+                                <MediaThumb src={link.thumbnailUrl} alt={label} uploaded={link.uploaded} className="size-full object-cover transition-transform group-hover:scale-[1.02]" fallbackClassName="size-full" />
+                              )}
                             </a>
                             <div className="flex items-start gap-2 p-3">
                               <div className="min-w-0 flex-1">
@@ -505,7 +519,8 @@ export default async function PersonPage({
                                   <ExternalLink className="size-3" /> Ouvrir
                                 </a>
                               </div>
-                              {canEdit && <MediaRowActions personId={person.id} mediaId={d.id} label={label} />}
+                              {canEdit && <MediaEditButton personId={person.id} mediaId={d.id} kind="DOCUMENT" caption={d.caption} date={d.date ? d.date.toISOString().slice(0, 10) : null} documentType={d.documentType} />}
+                              {canEdit && <MediaRowActions personId={person.id} mediaId={d.id} label={label} uploaded={link.uploaded} />}
                             </div>
                           </li>
                         );
