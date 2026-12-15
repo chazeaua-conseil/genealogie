@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import {
   Baby,
@@ -44,6 +45,8 @@ import { MediaRowActions } from "../_components/MediaRowActions";
 import { MediaThumb } from "../_components/MediaThumb";
 import { MediaUploader } from "@/components/person/media-uploader";
 import { MediaEditButton } from "@/components/person/media-edit-button";
+import { HistoricalContextBody, HistoricalContextSkeleton } from "@/components/person/historical-context";
+import { birthWindow } from "@/lib/historical-context";
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
   const { id } = await params;
@@ -184,6 +187,10 @@ export default async function PersonPage({
   const burial = events.find((e) => e.type === "BURIAL") ?? null;
   const occupations = events.filter((e) => e.type === "OCCUPATION" && e.description);
   const residences = events.filter((e) => e.type === "RESIDENCE");
+
+  // Contexte historique : pays de naissance (France par défaut si le lieu n'en précise pas) et période de naissance.
+  const birthCountry = birth?.place ? (birth.place.country ? countryCodeByName(birth.place.country) : "fr") : null;
+  const birthPeriod = birth ? birthWindow(birth) : null;
 
   const parents = [birthFamily?.family.spouseA, birthFamily?.family.spouseB].filter((p): p is NonNullable<typeof p> => Boolean(p)) as Rel[];
   const father = parents.find((p) => p.sex === "MALE") ?? (parents.length === 2 ? parents[0] : null);
@@ -415,6 +422,22 @@ export default async function PersonPage({
                   <div className="p-4">
                     <PhotoCarousel photos={photos} />
                   </div>
+                </Card>
+              )}
+
+              {birthCountry && birthPeriod && (
+                <Card
+                  title="Contexte historique"
+                  icon={Landmark}
+                  action={
+                    <span className="text-xs text-muted-foreground">
+                      À la naissance · {birthPeriod.from.getUTCFullYear()}
+                    </span>
+                  }
+                >
+                  <Suspense fallback={<HistoricalContextSkeleton />}>
+                    <HistoricalContextBody countryCode={birthCountry} window={birthPeriod} />
+                  </Suspense>
                 </Card>
               )}
 
