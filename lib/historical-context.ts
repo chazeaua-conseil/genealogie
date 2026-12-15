@@ -99,7 +99,8 @@ const FRANCE_RULERS: FrRuler[] = [
 ];
 
 const isoDay = (s: string) => new Date(`${s}T00:00:00Z`);
-const frDay = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const frDayFmt = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const frDay = { format: (d: Date) => frDayFmt.format(d).replace(/^1 /, "1er ") };
 
 /** Chefs d'État français en fonction pendant la fenêtre de naissance (en général un seul). */
 export function franceRulers(window: BirthWindow): Ruler[] {
@@ -386,14 +387,21 @@ export function parseIncumbents(wikitext: string): RawRuler[] {
       current = null;
       continue;
     }
-    const targets = [...right.matchAll(LINK_RE)]
-      .map((m) => ({ title: m[1].trim(), text: (m[2] ?? m[1]).trim() }))
-      .filter((t) => !/^\d{3,4}$/.test(t.title) && !/^(january|february|march|april|may|june|july|august|september|october|november|december)\b/i.test(t.title));
+    // Plusieurs titulaires successifs possibles sur la même ligne :
+    // « [[Juan Peron]] until September 21, [[Eduardo Lonardi]] until November 12, [[Pedro Aramburu]] ».
+    const matches = [...right.matchAll(LINK_RE)].filter(
+      (m) => !/^\d{3,4}$/.test(m[1].trim()) && !/^(january|february|march|april|may|june|july|august|september|october|november|december)\b/i.test(m[1].trim()),
+    );
+    const targets = matches.map((m, k) => {
+      const after = right.slice(m.index! + m[0].length, matches[k + 1]?.index ?? right.length);
+      const when = /\b(until|till|from|since)\b[^,;()]*/i.exec(wikiToPlain(after))?.[0].trim() ?? "";
+      return { title: m[1].trim(), text: `${(m[2] ?? m[1]).trim()}|${when}` };
+    });
     const plainRight = wikiToPlain(right);
     const paren = /\(([^)]+)\)/.exec(plainRight);
     // Pas d'étiquette de parti (« D-New Jersey ») en guise de note.
     const note = paren && !/^[A-Z]{1,3}-/.test(paren[1]) ? paren[1] : null;
-    current = { role, targets: targets.slice(0, 1), note };
+    current = { role, targets: targets.slice(0, 4), note };
     if (!targets.length && plainRight) current.targets.push({ title: "", text: plainRight.replace(/\([^)]*\)/g, "").trim() });
     out.push(current);
   }
@@ -429,12 +437,91 @@ async function foreignRulers(enTitle: string, wikitext: string): Promise<Ruler[]
         role: roleFr(r.role),
         name: fr ? fr.replace(/\s*\([^)]*\)\s*$/, "") : text,
         url: fr ? wikiUrl("fr", fr) : t.title ? wikiUrl("en", t.title) : wikiUrl("en", enTitle),
-        period: when ? when : null,
+        period: when ? periodFr(when) : null,
         note: r.note,
       };
     }),
   );
 }
+
+const EN_MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+const FR_MONTHS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+/** « until September 21 » → « jusqu'au 21 septembre » (les formes inconnues restent telles quelles). */
+export function periodFr(s: string): string {
+  const month = (m: string) => FR_MONTHS[EN_MONTHS.indexOf(m.toLowerCase())] ?? m;
+  const MONTH = EN_MONTHS.join("|");
+  return s
+    .replace(/^\s*(until|till)\b\s*/i, "jusqu'au ")
+    .replace(/^\s*(from|since)\b\s*/i, "depuis le ")
+    .replace(new RegExp(`\\b(${MONTH})\\s+(\\d{1,2})\\b`, "gi"), (_, m: string, d: string) => `${d === "1" ? "1er" : d} ${month(m)}`)
+    .replace(new RegExp(`\\b(\\d{1,2})\\s+(${MONTH})\\b`, "gi"), (_, d: string, m: string) => `${d === "1" ? "1er" : d} ${month(m)}`)
+    .trim();
+}
+
+// ---------------------------------------------------------------------------
+// Wikidata : titulaires de la fonction de chef d'État (P1906) du pays
+// ---------------------------------------------------------------------------
+
+/** Chef d'État collégial (Conseil fédéral suisse, présidence de Bosnie) : Wikidata n'a pas de titulaire unique. */
+const COLLEGIAL = new Set(["ch", "ba"]);
+
+type SparqlRow = Record<string, { value: string } | undefined>;
+
+/**
+ * Chefs d'État en fonction pendant la fenêtre, d'après les mandats (P39) datés
+ * sur Wikidata. Précis au jour, noms en français. Ne connaît que la fonction
+ * actuelle du pays (pas l'Empire russe pour la Russie, par exemple).
+ */
+export async function loadWikidataRulers(countryCode: string, fromIso: string, toIso: string): Promise<Ruler[]> {
+  const iso2 = countryCode.toUpperCase();
+  if (COLLEGIAL.has(countryCode) || !/^[A-Z]{2}$/.test(iso2) || !/^\d{4}-\d{2}-\d{2}$/.test(fromIso) || !/^\d{4}-\d{2}-\d{2}$/.test(toIso)) return [];
+  const query = `SELECT ?office ?officeLabel ?p ?pLabel ?start ?end ?frTitle WHERE {
+  ?c wdt:P297 "${iso2}" ; wdt:P1906 ?office .
+  ?p wdt:P31 wd:Q5 ; p:P39 ?st . ?st ps:P39 ?office ; pq:P580 ?start .
+  OPTIONAL { ?st pq:P582 ?end }
+  FILTER(?start < "${toIso}T00:00:00Z"^^xsd:dateTime && (!BOUND(?end) || ?end >= "${fromIso}T00:00:00Z"^^xsd:dateTime))
+  OPTIONAL { ?art schema:about ?p ; schema:isPartOf <https://fr.wikipedia.org/> ; schema:name ?frTitle }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". }
+} ORDER BY ?start LIMIT 20`;
+  const url = new URL("https://query.wikidata.org/sparql");
+  url.searchParams.set("query", query);
+  const res = await fetch(url, {
+    headers: { "User-Agent": UA, Accept: "application/sparql-results+json" },
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error(`Wikidata ${res.status}`);
+  const rows = ((await res.json()) as { results: { bindings: SparqlRow[] } }).results.bindings;
+
+  // Un même mandat peut sortir en double (plusieurs articles, qualificatifs…).
+  const seen = new Set<string>();
+  const unique = rows.filter((r) => {
+    const k = `${r.p?.value}|${r.start?.value}`;
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+  // Mandat sans fin commencé plus de 60 ans avant : donnée incomplète, on l'écarte.
+  const tooOld = (r: SparqlRow) => !r.end && new Date(r.start!.value).getTime() < new Date(fromIso).getTime() - 60 * 365.25 * 86_400_000;
+  const kept = unique.filter((r) => !tooOld(r)).slice(-5);
+
+  const day = (v?: string) => (v ? frDay.format(new Date(v)) : null);
+  return kept.map((r) => {
+    const start = day(r.start?.value);
+    const end = day(r.end?.value);
+    const role = r.officeLabel?.value ?? "Chef de l'État";
+    return {
+      role: role.charAt(0).toUpperCase() + role.slice(1),
+      name: r.pLabel?.value ?? "?",
+      url: r.frTitle?.value ? wikiUrl("fr", r.frTitle.value) : (r.p?.value ?? null),
+      period: start ? (end ? `du ${start} au ${end}` : `depuis le ${start}`) : null,
+      note: null,
+    };
+  });
+}
+
+const wikidataRulersCached = unstable_cache(loadWikidataRulers, ["historical-rulers-wikidata-v2"], { revalidate: 60 * 60 * 24 * 30 });
 
 // ---------------------------------------------------------------------------
 // Point d'entrée
@@ -482,7 +569,7 @@ export async function loadHistoricalContext(countryCode: string, year: number): 
   return ctx;
 }
 
-const loadCached = unstable_cache(loadHistoricalContext, ["historical-context-v2"], { revalidate: 60 * 60 * 24 * 30 });
+const loadCached = unstable_cache(loadHistoricalContext, ["historical-context-v3"], { revalidate: 60 * 60 * 24 * 30 });
 
 /**
  * Contexte historique pour une naissance. Ne lève jamais : renvoie null si le
@@ -502,6 +589,18 @@ export async function getHistoricalContext(countryCode: string, window: BirthWin
     const rulers = franceRulers(window).map((r) => (frenchAlgeria ? { ...r, note: "Algérie française" } : r));
     const base = ctx ?? { countryName: countryByCode(countryCode)?.name ?? "France", year, rulers: [], rulersSource: null, events: [], eventsSource: null };
     return { ...base, rulers, rulersSource: null };
+  }
+
+  // Autres pays : Wikidata d'abord (précis au jour), sinon la section « Incumbents » de Wikipédia.
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  try {
+    const rulers = await wikidataRulersCached(countryCode, iso(window.from), iso(window.to));
+    if (rulers.length) {
+      const base = ctx ?? { countryName: countryByCode(countryCode)?.name ?? countryCode, year, rulers: [], rulersSource: null, events: [], eventsSource: null };
+      return { ...base, rulers, rulersSource: { label: "Wikidata", url: "https://www.wikidata.org/" } };
+    }
+  } catch (err) {
+    console.warn("[historical-context] wikidata", countryCode, year, err instanceof Error ? err.message : err);
   }
   return ctx;
 }

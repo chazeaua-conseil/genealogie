@@ -79,7 +79,8 @@ export async function HistoricalContextBody({ countryCode, window }: { countryCo
         )}
         {ctx.rulersSource && ctx.rulersSource.url !== ctx.eventsSource?.url && (
           <a href={ctx.rulersSource.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-primary hover:underline">
-            <ExternalLink className="size-3" /> {ctx.rulersSource.label} (en anglais)
+            <ExternalLink className="size-3" /> {ctx.rulersSource.label}
+            {ctx.rulersSource.url.includes("en.wikipedia") && " (en anglais)"}
           </a>
         )}
       </p>
